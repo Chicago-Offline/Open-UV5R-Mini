@@ -155,6 +155,7 @@ static uint8_t  s_batt_show;             /* 0 icon, 1 percent, 2 volts; saved in
  * commercial one. Stock's byte then says NAME, and bit 4 (A) or 5 (B) of gStock.ext[EXT_VOLUME] says only. */
 #define DISP_NAME_ONLY 3u
 static uint8_t  s_disp[2];
+static uint8_t  s_simple;                /* SIMPLE MENU on (bit 6 of gStock.ext[EXT_VOLUME]); what it does: simple_on */
 static const char *s_note;              /* a message on the bottom line for a few seconds (saving, loading) */
 static uint16_t s_note_color;
 static uint32_t s_note_ms;
@@ -1081,6 +1082,7 @@ static const SetItem_t SET_ITEMS[] = {
 	CHOICES("MIC METER",  &s_mic_on,          2, L_ONOFF),           /* row 32: the bar on the bottom line while transmitting */
 	CHOICES("AWAKE LED",  &s_awake_led,       2, L_ONOFF),           /* row 33: the green LED blinks every 5 s while the radio is awake */
 	CHOICES("SKIP TIME",  &s_skip_time,       4, L_SKIP_TIME),       /* row 34: applies to newly skipped entries */
+	CHOICES("SIMPLE MENU", &s_simple,         2, L_ONOFF),           /* row 35: hidden (= held at power-on) */
 };
 #undef NUMBER
 #undef BUTTON
@@ -1111,9 +1113,14 @@ static const SetItem_t SET_ITEMS[] = {
 #define M_REGION   M_NORMAL
 #define M_TXLOCK   (M_NORMAL + 1)
 #define M_PCINST   (M_NORMAL + 2)        /* PC INSTALL (app/updater.h): set by the radio's own keys only */
-#define M_COUNT    (M_NORMAL + 3)
+#define M_KEYLOCK  (M_NORMAL + 3)        /* LOCK KEYS: the simple menu's way to the key lock (MENU locks) */
+#define M_COUNT    (M_NORMAL + 4)
 
 static bool s_menu_hidden;               /* the hidden items are in the list */
+/* SIMPLE MENU (a hidden item, s_simple above): MENU opens one short list (SEC_SIMPLE) instead of the sections, and
+ * the main screen's keys that leave channel mode or reach the radio's innards do nothing, for a radio lent to
+ * someone who only needs the channels. Switched on with = held the whole menu is there for that session. */
+static bool simple_on(void) { return s_simple && !s_menu_hidden; }
 
 /* Sections (Sean, 2026-11-24): the first page lists them, with ABOUT at the bottom; items are numbered on from one
  * section to the next, so a number typed on any page goes straight to its item. CHANNEL holds what a channel keeps
@@ -1129,9 +1136,13 @@ static const uint8_t SEC_SYS[] = { M_VOL, SI(31), SI(1), SI(0), SI(15), SI(16), 
 #if KEYTEST_ENABLE
                                    M_KEYTEST,
 #endif
-                                   M_REGION, M_TXLOCK, M_PCINST };
-#define HIDDEN_N 3                       /* the hidden items at the end of SEC_SYS */
+                                   M_REGION, M_TXLOCK, M_PCINST, SI(35) };
+#define HIDDEN_N 4                       /* the hidden items at the end of SEC_SYS */
+#define M_SIMPLE   SI(35)                /* SIMPLE MENU, the last of them */
+static bool hidden_item(int id) { return id == M_REGION || id == M_TXLOCK || id == M_PCINST || id == M_SIMPLE; }
 static const uint8_t SEC_KEYS[] = { M_EQ_PRESS, M_EQ_DBL, M_EQ_HOLD, SI(24), SI(25), SI(26), SI(27) };
+/* the simple menu: what a borrower may change, and ABOUT so the version can always be read */
+static const uint8_t SEC_SIMPLE_ITEMS[] = { M_VOL, M_SQL, SI(0), M_BATT, M_SCAN, M_KEYLOCK, M_ABOUT };
 
 /* APPS and BLUETOOTH: one row per app found in flash (module/loader.h); menu ids M_APP0 + n, the radio apps first,
  * then the Bluetooth ones, which have their own top-level section (Sean, 2026-11-27) */
@@ -1162,6 +1173,9 @@ static const Section_t SECTIONS[] = {
 #define SEC_MAP    (SEC_COUNT - 1)       /* BUTTON MAP */
 #define SEC_SYSTEM (SEC_COUNT - 2)
 #define SEC_TOP    SEC_MAP               /* how many are on the first page, before ABOUT */
+#define SEC_SIMPLE SEC_COUNT             /* the simple menu: not in SECTIONS (the link's list and the numbering leave it out) */
+static const Section_t SEC_SIMPLE_DEF = { "MENU", SEC_SIMPLE_ITEMS, sizeof SEC_SIMPLE_ITEMS, 0 };
+static const Section_t *section(int sec) { return sec == SEC_SIMPLE ? &SEC_SIMPLE_DEF : &SECTIONS[sec]; }
 static int8_t  s_menu_sec = -1;          /* the section open; -1 = the first page */
 static uint8_t s_menu_page_sel;          /* the first page's selected row (SEC_TOP = ABOUT) */
 static bool    s_menu_del;               /* an app is about to be deleted: MENU does it (EXIT held on it) */
@@ -1171,7 +1185,7 @@ static uint8_t s_menu_num, s_menu_num_len;   /* an item number being typed */
 /* row r of section sec: its menu id */
 static uint8_t sec_item(int sec, int r)
 {
-	const Section_t *t = &SECTIONS[sec];
+	const Section_t *t = section(sec);
 	if (t->bt && BT_ROW && r-- == 0)
 		return SI(29);
 	return t->items ? t->items[r] : (uint8_t)(M_APP0 + (t->bt ? MODULES_Count(false) : 0) + r);
@@ -1179,14 +1193,16 @@ static uint8_t sec_item(int sec, int r)
 
 static int sec_len(int sec)
 {
-	if (!SECTIONS[sec].items)
-		return MODULES_Count(SECTIONS[sec].bt) + (SECTIONS[sec].bt ? BT_ROW : 0);
-	return SECTIONS[sec].n - (sec == SEC_SYSTEM && !s_menu_hidden ? HIDDEN_N : 0);
+	if (!section(sec)->items)
+		return MODULES_Count(section(sec)->bt) + (section(sec)->bt ? BT_ROW : 0);
+	return section(sec)->n - (sec == SEC_SYSTEM && !s_menu_hidden ? HIDDEN_N : 0);
 }
 
 static int sec_first_num(int sec)
 {
 	int n = 1;
+	if (sec == SEC_SIMPLE)               /* the simple menu counts from 1 */
+		return 1;
 	for (int i = 0; i < sec; i++)
 		n += sec_len(i);
 	return n;
@@ -1194,12 +1210,18 @@ static int sec_first_num(int sec)
 
 static int menu_total(void)
 {
-	return sec_first_num(SEC_COUNT) - 1;
+	int n = 0;
+
+	if (simple_on())
+		return sec_len(SEC_SIMPLE);
+	for (int i = 0; i < SEC_COUNT; i++)  /* not sec_first_num(SEC_COUNT): that is SEC_SIMPLE */
+		n += sec_len(i);
+	return n;
 }
 
 static int sec_row(int sec, int id)              /* the row of item id in sec, or 0 */
 {
-	for (int r = 0; r < (SECTIONS[sec].items ? SECTIONS[sec].n : sec_len(sec)); r++)
+	for (int r = 0; r < (section(sec)->items ? section(sec)->n : sec_len(sec)); r++)
 		if (sec_item(sec, r) == id)
 			return r;
 	return 0;
@@ -1233,6 +1255,7 @@ static const char *menu_name(int i)
 	case M_REGION:  return "REGION";
 	case M_TXLOCK:  return "TX LOCK";
 	case M_PCINST:  return "PC INSTALL";
+	case M_KEYLOCK: return "LOCK KEYS";
 	default:        return "";
 	}
 }
@@ -1608,6 +1631,7 @@ static const char *menu_value(int i, char *b)
 	case M_REGION:  return TXLOCK_RegionName(TXLOCK_Region());
 	case M_TXLOCK:  return TXLOCK_ModeName(TXLOCK_Mode(), TXLOCK_Region());
 	case M_PCINST:  return gUpdAuto >= 2u ? "APPS+SYS" : gUpdAuto ? "APPS" : "ASK";
+	case M_KEYLOCK: return "HOLD * UNLOCKS";
 	default:        return "";
 	}
 }
@@ -1933,7 +1957,7 @@ static void draw_menu(void)
 		} else
 			m.value = VERSION_Show();
 	} else {
-		const Section_t *sec = &SECTIONS[s_menu_sec];
+		const Section_t *sec = section(s_menu_sec);
 		int first = sec_first_num(s_menu_sec);
 		m.title = sec->name;
 		m.count = (uint8_t)sec_len(s_menu_sec);
@@ -1943,7 +1967,7 @@ static void draw_menu(void)
 			int id = sec_item(s_menu_sec, m.top + r);
 			m.name[r] = menu_name(id);
 			m.num[r] = (uint8_t)(first + m.top + r);
-			m.hidden[r] = id == M_REGION || id == M_TXLOCK || id == M_PCINST;
+			m.hidden[r] = hidden_item(id);
 		}
 		m.value = menu_value(s_menu_sel, b);
 		if (s_menu_sel >= M_APP0 && menu_app(s_menu_sel)) {   /* the version, small */
@@ -1978,7 +2002,7 @@ static void draw_menu(void)
 			UI_MenuDraw(&m, s_redraw);
 			return;
 		}
-		m.corner_warn |= s_menu_sel == M_REGION || s_menu_sel == M_TXLOCK || s_menu_sel == M_PCINST;
+		m.corner_warn |= hidden_item(s_menu_sel);
 	}
 	p = m.corner;
 	if (s_menu_num_len) {                /* the number being typed */
@@ -2400,6 +2424,7 @@ static void scan_start(int dir)
 
 static void key_action(uint8_t a);
 static void key_do(int k);
+static void menu_open(int sec, int id);
 #if SETTINGS_ENABLE_SAVE
 static void save_soon(void);
 #endif
@@ -2498,9 +2523,11 @@ static bool key_fn(KEY_Code_t k, bool held)
 static void key_main(KEY_Code_t k)
 {
 	int d;
+	bool simple = simple_on();
 
 	if (KEY_IS_LONG(k) && !s_entry_len && !s_tscan && !SCAN_Active()) {
-		key_fn(KEY_BASE(k), true);
+		if (!(simple && KEY_Digit(KEY_BASE(k)) >= 0))   /* simple: no held-digit shortcuts */
+			key_fn(KEY_BASE(k), true);
 		return;
 	}
 	k = KEY_BASE(k);                     /* while typing or scanning, a held key is the key */
@@ -2510,6 +2537,12 @@ static void key_main(KEY_Code_t k)
 		if (key_fn(k, false))
 			return;
 	}
+	/* SIMPLE MENU: the keys that leave channel mode or reach the radio's innards do nothing on the main screen
+	 * (V/M, A/B, * for the width, a frequency typed in VFO mode); UP/DOWN, three digits for a channel, # held for
+	 * the scan, MENU, the lamp and BUTTON MAP stay */
+	if (simple && !s_tscan && !SCAN_Active()
+	    && (k == KEY_ACT_VM || k == KEY_ACT_AB || k == KEY_ACT_BW || k == KEY_HASH || (d >= 0 && !s_mr)))
+		return;
 
 	if (s_tscan) {                       /* any key ends the tone scan */
 		tscan_stop();
@@ -2570,6 +2603,8 @@ static void key_main(KEY_Code_t k)
 	else if (k == KEY_ACT_MENU) {
 		s_menu_edit = 0;
 		s_menu_sec = -1;
+		if (simple)                      /* straight into the short list; EXIT from it leaves the menu */
+			menu_open(SEC_SIMPLE, sec_item(SEC_SIMPLE, 0));
 		go(SCREEN_MENU);
 	} else if (k == KEY_ACT_BW) {
 		menu_change(M_BW, +1);           /* W, N, and WFM where the FM receiver reaches */
@@ -2598,6 +2633,10 @@ static void draw_about(void)
 	UI_PrintString(VERSION_Build(), 58, 52, COLOR_TEXT, COLOR_BG, 1);
 	UI_PrintString("RADIO", 4, 66, COLOR_DIM, COLOR_BG, 1);
 	UI_PrintString(FW_TARGET, 4, 78, COLOR_TEXT, COLOR_BG, 1);
+	if (simple_on()) {                   /* the simple menu: the version is all; no rescue or SYSTEM INFO from here */
+		UI_PrintString("ANY KEY: BACK", 0, 118, COLOR_DIM, COLOR_BG, 1);
+		return;
+	}
 #if DEBUGGING
 	UI_PrintString("DEBUG", 4, 94, COLOR_DIM, COLOR_BG, 1);
 	UI_PrintString(gDebug ? "ON " : "OFF", 58, 94, gDebug ? COLOR_WARN : COLOR_TEXT, COLOR_BG, 1);
@@ -3296,6 +3335,14 @@ static void menu_enter(void)
 	case M_ABOUT:
 		go(SCREEN_ABOUT);
 		return;
+	case M_KEYLOCK:                      /* the simple menu's key lock: locked now, * held unlocks */
+		gStock.raw[SET_KEY_LOCK] = 1;
+		go(SCREEN_MAIN);
+		note("KEYS LOCKED", COLOR_WARN);
+#if SETTINGS_ENABLE_SAVE
+		save_soon();
+#endif
+		return;
 	case M_TASKS:
 		if (MODULES_Find(MOD_TASKS))
 			app_open(MODULES_Find(MOD_TASKS));
@@ -3436,9 +3483,16 @@ static void menu_open(int sec, int id)
 	s_redraw = true;
 }
 
-/* item number n (1-based, across the sections) */
+/* item number n (1-based, across the sections; the simple menu's own numbers while it is on) */
 static void menu_jump(int n)
 {
+	if (simple_on()) {
+		if (n >= 1 && n <= sec_len(SEC_SIMPLE))
+			menu_open(SEC_SIMPLE, sec_item(SEC_SIMPLE, n - 1));
+		else
+			RADIO_Beep(400, 120);
+		return;
+	}
 	for (int sec = 0; sec < SEC_COUNT; sec++) {
 		int first = sec_first_num(sec);
 		if (n >= first && n < first + sec_len(sec)) {
@@ -3535,6 +3589,8 @@ static void key_menu(KEY_Code_t k)
 			s_freq_n = 0;
 		} else if (s_menu_sec == SEC_MAP)
 			menu_open(SEC_SYSTEM, M_BTNMAP);
+		else if (s_menu_sec == SEC_SIMPLE)   /* the simple menu has no first page */
+			go(SCREEN_MAIN);
 		else {
 			s_menu_page_sel = (uint8_t)s_menu_sec;
 			s_menu_sec = -1;
@@ -3848,7 +3904,7 @@ static void draw_help(void)
  * (a log written by stock), channel mode starts at the first filled channel. */
 enum {
 	EXT_MAGIC = 0,                   /* EXT_MAGIC_VALUE once we have saved; stock leaves it 0 */
-	EXT_VOLUME = 1,                  /* bits 0-3: 0-15; bit 4: SHOW A AS is NAME ONLY, bit 5: SHOW B AS is */
+	EXT_VOLUME = 1,                  /* bits 0-3: 0-15; bit 4: SHOW A AS is NAME ONLY, bit 5: SHOW B AS is; bit 6: SIMPLE MENU */
 	EXT_CH_A = 2,                    /* 2 bytes each, little-endian, 0-998; FFFF none (A at 2, B at 4) */
 	EXT_MOD_A = 6,                   /* Modulation_t (A at 6, B at 7) */
 	EXT_TXLOCK = 8,                  /* TxLock_t + 1 (radio/txlock.h); 0 = not set */
@@ -3994,6 +4050,7 @@ static void start_from_stock(void)
 		gVfo.squelch = gStock.raw[SET_SQUELCH];
 	if (ext_ok())
 		gVfo.volume = gStock.ext[EXT_VOLUME] & 15u;
+	s_simple = ext_ok() && (gStock.ext[EXT_VOLUME] & 0x40u) ? 1 : 0;
 	for (int i = 0; i < 2; i++) {        /* stock's display mode; ours on top of NAME, so a programmer's FREQ or NUMBER wins */
 		uint8_t dm = gStock.raw[i ? SET_DISP_B : SET_DISP_A];
 		s_disp[i] = dm <= 2u ? dm : 0u;
@@ -4185,7 +4242,8 @@ static void save_now(void)
 	mode_save();                         /* BUTTON MAP's whole bytes (and the modes) in MODE_REC */
 	side_save();
 	gStock.ext[EXT_MAGIC] = EXT_MAGIC_VALUE;
-	gStock.ext[EXT_VOLUME] = (uint8_t)(gVfo.volume | (s_disp[0] == DISP_NAME_ONLY ? 0x10u : 0u) | (s_disp[1] == DISP_NAME_ONLY ? 0x20u : 0u));
+	gStock.ext[EXT_VOLUME] = (uint8_t)(gVfo.volume | (s_disp[0] == DISP_NAME_ONLY ? 0x10u : 0u) | (s_disp[1] == DISP_NAME_ONLY ? 0x20u : 0u)
+	                                   | (s_simple ? 0x40u : 0u));
 	for (int i = 0; i < 2; i++)          /* stock (and CHIRP) see NAME for NAME ONLY */
 		gStock.raw[i ? SET_DISP_B : SET_DISP_A] = s_disp[i] == DISP_NAME_ONLY ? 0u : s_disp[i];
 	gStock.ext[EXT_TXLOCK] = (uint8_t)(TXLOCK_Mode() + 1u);
@@ -4508,6 +4566,13 @@ static void key_do(int k)
 	key_action(a);
 }
 
+/* the = key's action from BUTTON MAP, or none: in the simple menu only an action that was set, and not MONITOR
+ * (it opens the squelch, which is noise to someone who does not know the radio) */
+static bool eq_acts(int k)
+{
+	return !simple_on() || (s_key_act[k] != KA_NONE && s_key_act[k] != KA_MONITOR);
+}
+
 static void eq_tick(bool ptt)
 {
 	static uint8_t  taps;
@@ -4540,9 +4605,10 @@ static void eq_tick(bool ptt)
 	if (down && taps == 1 && !held && ms >= EQ_HOLD_MS) {
 		held = true;
 		taps = 0;
-		if (s_key_act[K_EQHOLD] == KA_MONITOR)
-			RADIO_Monitor(true);         /* open while held */
-		else
+		if (s_key_act[K_EQHOLD] == KA_MONITOR) {
+			if (eq_acts(K_EQHOLD))
+				RADIO_Monitor(true);     /* open while held */
+		} else if (eq_acts(K_EQHOLD))
 			key_do(K_EQHOLD);
 	}
 	if (!down && held) {
@@ -4553,10 +4619,12 @@ static void eq_tick(bool ptt)
 	if (!down && taps) {
 		if (taps >= 2) {
 			taps = 0;
-			key_do(K_EQ2);
+			if (eq_acts(K_EQ2))
+				key_do(K_EQ2);
 		} else if (s_key_act[K_EQ2] == KA_NONE || ms >= EQ_DOUBLE_MS) {
 			taps = 0;
-			key_do(K_EQ);
+			if (eq_acts(K_EQ))
+				key_do(K_EQ);
 		}
 	}
 	was = down;
@@ -5785,8 +5853,8 @@ void APP_Tick(void)
 				s_help_top++;
 				s_redraw = true;
 			}
-		} else if (k == KEY_HASH && !gTextActive)
-			s_fkey = !s_fkey;                    /* F; while typing (ui/textentry.h) # is the field's letters/numbers */
+		} else if (k == KEY_HASH && !gTextActive && !(simple_on() && s_screen == SCREEN_MAIN))
+			s_fkey = !s_fkey;                    /* F; while typing (ui/textentry.h) # is the field's letters/numbers; none in the simple menu */
 		else if (s_screen == SCREEN_MAIN)
 			key_main(k);
 		else if (s_screen == SCREEN_APP) {
@@ -5806,20 +5874,24 @@ void APP_Tick(void)
 			app_result(r);
 		} else if (s_screen == SCREEN_ABOUT) {
 			s_fkey = false;
-			if (k == KEY_STAR) {             /* rescue mode, every build: the serial (USB) lines let go, then the restart */
-				UI_PrintPadded("RESCUE...", DEBUGGING ? 58 : 76, DEBUGGING ? 105 : 94, COLOR_WARN, COLOR_BG, DEBUGGING ? 11 : 9);
-				reboot_to_rescue();
-			}
-			if (MODULES_Find(MOD_SYSINFO) && k == KEY_1) {   /* SYSTEM INFO lives here since 1.0.0 (Sean); EXIT comes back */
-				app_open(MODULES_Find(MOD_SYSINFO));
-			} else if (DEBUGGING && k == KEY_ACT_MENU) {   /* the debug switch, kept with the settings */
-				gDebug = !gDebug;
-				s_redraw = true;
-#if SETTINGS_ENABLE_SAVE
-				save_soon();
-#endif
-			} else
+			if (simple_on())                 /* the simple menu's ABOUT: the version, any key back; no rescue, no SYSTEM INFO */
 				go(SCREEN_MENU);
+			else {
+				if (k == KEY_STAR) {         /* rescue mode, every build: the serial (USB) lines let go, then the restart */
+					UI_PrintPadded("RESCUE...", DEBUGGING ? 58 : 76, DEBUGGING ? 105 : 94, COLOR_WARN, COLOR_BG, DEBUGGING ? 11 : 9);
+					reboot_to_rescue();
+				}
+				if (MODULES_Find(MOD_SYSINFO) && k == KEY_1) {   /* SYSTEM INFO lives here since 1.0.0 (Sean); EXIT comes back */
+					app_open(MODULES_Find(MOD_SYSINFO));
+				} else if (DEBUGGING && k == KEY_ACT_MENU) {   /* the debug switch, kept with the settings */
+					gDebug = !gDebug;
+					s_redraw = true;
+#if SETTINGS_ENABLE_SAVE
+					save_soon();
+#endif
+				} else
+					go(SCREEN_MENU);
+			}
 		}
 		else {
 			s_fkey = false;
@@ -5927,7 +5999,7 @@ static bool is_setting(int id)           /* a menu row that is a value to change
 #if KEYTEST_ENABLE
 	case M_KEYTEST:
 #endif
-	case M_PCINST: case M_ZONE:          /* not over the link */
+	case M_PCINST: case M_ZONE: case M_KEYLOCK:   /* not over the link */
 		return false;
 	case M_NAME:
 		return SETTINGS_ENABLE_SAVE && s_xf_ok;
