@@ -1,4 +1,4 @@
-# The web builder and flasher (docs/WEB-FLASHER.md) on GitHub Pages: on every push to main, or by hand
+# The web builder and flasher (docs/WEB-FLASHER.md) on GitHub Pages: on every push to simple (this fork's branch), or by hand
 # (Actions -> Pages -> Run workflow). Tags can't deploy (the github-pages
 # environment takes main only): push a tag before main. Each run carries the sources of every tag, every branch's newest commit and the
 # newest commits that changed the build, so the page can build any of them. Needs Settings -> Pages -> Source = "GitHub Actions" once. It publishes our sources at
@@ -8,7 +8,7 @@ name: Pages
 
 on:
   push:
-    branches: [main]
+    branches: [simple]
   workflow_dispatch:
   schedule:                   # the apps repository may have changed: its apps are built in here
     - cron: '17 9 * * *'

@@ -1,11 +1,11 @@
-# Build the firmware for both radio kinds on every push to main and every pull request.
+# Build the firmware for both radio kinds on every push to simple (this fork's branch) and every pull request.
 # The debug images are the tightest: they must link too. Host checks that need
 # build/site (the page's compiler) run in the Pages workflow.
 name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [simple]
   pull_request:
   workflow_dispatch:
 
