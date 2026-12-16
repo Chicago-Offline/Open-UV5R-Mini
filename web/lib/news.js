@@ -5,6 +5,7 @@ export const SYSTEM_NEWS = [
   { at: '2026-12-16T02:00:00Z', text: 'NAME ONLY: long names on two large lines; | breaks' },
   { at: '2026-12-15T01:30:00Z', text: 'SIMPLE MENU (hidden item): seven items, channels only' },
   { at: '2026-12-14T23:45:00Z', text: 'SHOW A AS NAME ONLY: the name, no frequency or tags' },
+  { at: '2026-12-14T12:00:00Z', text: 'ABOUT shows the NRFB stock base' },
   { at: '2026-12-13T08:30:00Z', text: 'AM (airband) audio fixed' },
   { at: '2026-12-13T07:30:00Z', text: 'Brighter gray for the side not in use' },
   { at: '2026-12-13T06:40:00Z', text: 'Timed scan skips; TEMP SKIP in BUTTON MAP' },

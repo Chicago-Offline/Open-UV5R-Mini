@@ -2635,7 +2635,7 @@ static void draw_about(void)
 	UI_PrintString("BUILD", 4, 52, COLOR_DIM, COLOR_BG, 1);
 	UI_PrintString(VERSION_Build(), 58, 52, COLOR_TEXT, COLOR_BG, 1);
 	UI_PrintString("RADIO", 4, 66, COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString(FW_TARGET, 4, 78, COLOR_TEXT, COLOR_BG, 1);
+	UI_PrintString(VERSION_Radio(), 4, 78, COLOR_TEXT, COLOR_BG, 1);
 	if (simple_on()) {                   /* the simple menu: the version is all; no rescue or SYSTEM INFO from here */
 		UI_PrintString("ANY KEY: BACK", 0, 118, COLOR_DIM, COLOR_BG, 1);
 		return;
