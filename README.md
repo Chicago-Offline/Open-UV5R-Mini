@@ -1,195 +1,71 @@
-# Open-UV5R-Mini
+# Open-UV5R-Mini: the `simple` fork
 
-Open-source firmware for the **Baofeng UV-5R Mini** (NRF kind, stock V0.27), written in C and built only with open
-tools. The idea is the same as the UV-K5's open firmware: a radio you can change yourself.
+A fork of [MegaTheLEGEND/Open-UV5R-Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini), the open-source firmware
+for the Baofeng UV-5R Mini, to explore a simpler user interface for focused use: radios handed out at a ham event
+(Chicago Marathon or Des Plaines Canoe Marathon support), or given to friends and family around the property or on a
+hiking, hunting or camping trip, programmed with a handful of easy-to-understand channels, and used by people who are
+less technical or less interested in the radio itself.
 
-## Flash it from your browser
+One person sets the radio up with the full menu; the people it is handed to see the channels and little else.
 
-**[Open the web flasher](https://megathelegend.github.io/Open-UV5R-Mini/flash.html)** in Chrome or Edge on a computer. Pick the apps
-you want, plug in the K1 cable, and it builds the firmware and puts it on the radio. There is nothing to install. After that,
-[the Apps page](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#apps) adds, updates and removes apps over the cable or
-Bluetooth, and you can [make your own](docs/MAKE-APPS.md) there too.
-
-**If you like the project, please star this repo.** It helps other people with this radio find it.
-
-**Release 1.0.25 is not a finished radio.** Our build runs on one radio: screen,
-every key, receive and squelch, transmit, the apps, FM broadcast and the Bluetooth scanner were each checked on it.
-Much else is tested on the PC only ([docs/ROADMAP.md](docs/ROADMAP.md) says
-which). No build is known to be safe to flash. Before you try it, read [docs/TESTING.md](docs/TESTING.md) and be
-ready to open the case and use the ROM rescue route.
-
-The firmware is our own code plus third-party code whose licence allows it ([docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)):
-JieLi's Apache-2.0 libraries for the FM receiver, audio and Bluetooth. Baofeng's stock firmware is used only as a
-reference for how the hardware works; none of it is in this repo or in our builds.
+Everything about the radio, the two kinds (NRF and NRFB), flashing, the web page, the apps and the docs is upstream:
+[README](https://github.com/MegaTheLEGEND/Open-UV5R-Mini#readme),
+[docs/](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/tree/main/docs). This page only says what the fork adds and
+how it relates to upstream.
 
 ## Which radio
 
-**The firmware is made for radios whose MENU › Radio Info says `Hardware:V1.7`.** You can still flash a `V1.0` radio, at your own risk, as long as the file matches its kind, NRF or NRFB.
-But you won't have a way to get back: we have no file of the firmware it came with. On one, the two PTT buttons came out
-swapped ([issue 62](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/62)).
+The firmware is for radios whose MENU › Radio Info says `Hardware:V1.7`. There are two kinds, NRF (stock V0.27) and
+NRFB (stock V0.04 or V0.05), with different flash layouts: how to tell them apart, where the stock files are and
+what is known about each is in upstream's README, ["Which radio"](https://github.com/MegaTheLEGEND/Open-UV5R-Mini#which-radio).
 
-There are two kinds of UV-5R Mini with `Hardware:V1.7`: the same radio with two builds of the stock firmware. To see
-which one you have:
-- **MENU › Radio Info** shows the Firmware line.
-- Switch the radio off, then hold **8** while you switch it on. For about a second the screen shows the suffix.
+**No build is known to be safe to flash.** The fork's additions were tried on one NRFB radio or on the PC only; see
+[testing.md](testing.md). Read upstream's [TESTING](docs/TESTING.md) before you try anything, and never flash a file
+made for one kind of radio onto the other.
 
-| Suffix | Firmware | Stock file | Status here |
-| --- | --- | --- | --- |
-| `5RMINI NRF` | `V0.27` | [stock-nrf-v0.27.ufw](https://mega.nz/file/U5NSDIhZ#DqRVur6RPVay1ylKZFQsz2zrXnR3ZrAMBToPHgPnPvQ) | the kind our firmware is tried on |
-| `5RMINI NRFB` | `V0.04` | [stock-nrfb-v0.04.ufw](https://mega.nz/file/NgFkWZTS#l4b9-Z6dSISLWBNc8OWMHYUfmzyFV_WT9f268APxnt0) | builds (`make ufw-nrfb`, and on the web page), runs on one radio: someone flashed it from the web page, it starts and its calibration reads OK ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03) |
-| `5RMINI NRFB` | `V0.05` | [stock-nrfb-v0.05.ufw](https://mega.nz/file/RlNzWSRL#QL3ljcDdDuRnRi1a9hWwPLThwAUftjXgWS6pbFAkMgg) | builds (`make ufw-nrfb05`, and on the web page). Users report it works; one radio got stuck after flashing 1.0.24 ([issue 51](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/51)) |
+## What the fork adds
 
-**On an NRFB radio, check whether it shipped with V0.04 or V0.05.** A V0.05 radio that is sent the V0.04 file erases
-its firmware and does not start ([MM9PDY's recovery notes](https://github.com/pskillen/mm9pdy-firmware/blob/main/docs/baofeng-uv5rmini/recovery.md)).
-Our firmware is the same on both and shows V0.04 on both.
-
-NRFB's `VM` area (JieLi SDK state) sits 4 KB further on, so **never flash a file made for one kind onto the other**.
-The web flasher (both kinds) and `tools/setup.py` accept only the stock file whose SHA-256 they know.
-
-The stock files are unofficial copies shared by a third party, the same ones
-[Codeplug Studio](https://codeplug.mm9pdy.net) links to. This repo only links to them.
-
-## What 1.0.25 has
-
-| Part | State |
-| --- | --- |
-| Receive: frequency entry, squelch, S-meter, audio | **works on a radio** (2026-11-21) |
-| Screen and keypad: A and B together, icons, menu in sections, typing text on the keypad | **works on a radio** |
-| Transmit, with a TX lock (ham bands by default; GMRS / PMR446 / UHF CB by region; unlocked) | **transmits on a radio** (2026-11-24); VOX, PTT-ID and roger beep written, not all tried |
-| AM with AM FIX (less distortion), and SSB as USB, receive only | AM as stock; AM FIX and USB since 1.0.5; PC-tested |
-| Each VFO (A, B) with its own squelch | PC-tested |
-| Broadcast FM in the VFO: tune to 87.5–108 MHz and it plays on the chip's FM receiver (WFM), back on the BK4819 when tuned away | **works on a radio** |
-| Channels, A/B, scanning, CTCSS/DCS, DTMF, battery save and sleep, saving settings the stock way | written the stock way; PC-tested, not all tried on a radio |
-| Dual watch | **works on a radio** |
-| WATCH MODE (one or both VFOs shown), key lock (hold `*`), scan (hold `#`) | since 1.0.25; **works on a radio** |
-| Screen colors and uploaded fonts (THEME) | since 1.0.25; tried through the cable monitor only |
-| Crash handling: watchdog restart, a note on what crashed, a safe start after early restarts in a row | PC-checked only |
-| Cable update mode (PTT-A + `=` at power-on), so the radio can be flashed again | **works on one radio at 9600** (2026-11-22), ours in and stock back, both ways |
-| Web builder and flasher (build in the browser, flash over Web Serial) | **flashed one radio from stock to ours** (2026-11-27) |
-| CHIRP programming, over the cable or Bluetooth | CHIRP's own UV-5R Mini driver works against ours on the PC (`tests/chirp_host.py`); not yet on a radio |
-| Apps: spectrum, signal meter, channel book, snake; system info | **work on a radio** (2026-11-24) |
-| FM broadcast radio app, with RDS | **plays on a radio** (2026-11-26); RDS decodes, weakly |
-| APRS (beacon out, packets in); sub-GHz remotes (receive only) | written, PC-tested; the sub-GHz receiver saw a remote on a radio but couldn't decode it |
-| Text messages to other radios (TEXT); an AES research mode with servers and channels, for a dummy load only | written, PC and emulator tested; not on a radio |
-| Bluetooth (BLE): scanner, beacon, info | **work on a radio** (2026-11-27) |
-| Bluetooth (BLE): serial link, CHIRP over Bluetooth, pairing | pairing by code, the remote control and reconnecting **work on a radio** with a PC (2026-11-30), not yet tried with a phone. CHIRP over Bluetooth: PC- and emulator-tested only |
-| Updates in parts into a running radio (single apps, system patches) by cable or Bluetooth; task manager ([docs](docs/PATCH-UPDATE.md)) | **used on a radio** |
-| Apps added later kept in the external flash | since 1.0.8; PC- and emulator-tested only |
-| Apps up to 48 KB, and apps that play sound (decoded P25 and NXDN voice) | since 1.0.10; PC- and emulator-tested only |
-| Modes from apps: MODULATION can be P25, NXDN48 or NXDN96, decoded on the main screen | since 1.0.11; emulator-tested only |
-| MODULATION can be APRS: stations and messages on the main screen, the beacon from there | new in 1.0.12; emulator-tested only |
-| Settings and power-on picture from the web page (Tools tab) | written, tested in the emulator and the browser only |
-| Remote control from a PC over the cable or Bluetooth, also as MCP tools | **works on a radio**; not tried with a phone |
-| Clock on the screen, digital voice | to do |
-
-What was tried on a radio was tried on one radio, by one person. Details and the order of work:
-**[docs/ROADMAP.md](docs/ROADMAP.md)**.
-
-## What's on the radio
-
-| Menu | What |
-| --- | --- |
-| CHANNEL, SCAN, TRANSMIT, SYSTEM | the radio's settings, as stock's, numbered on across the sections |
-| APPS | FM RADIO, SPECTRUM, SIGNAL METER, CHANNELS, APRS, SUB-GHZ, SNAKE, MORSE, FREQ COPY, WEATHER, HEARD, WATERFALL, FREQ LIST, MARINE, TIMER, HAM REF, TEXT ([docs/TEXT.md](docs/TEXT.md)) |
-| Apps to add | BITCHAT, BREAKOUT, CW BEACON, ANTENNA, DODGE, REFLEX, GLASS, LEVEL, SAT, MDC ID, TONECALL, P25 and NXDN (voice on the speaker; they need a wire inside the radio, [RX-WIRE](docs/RX-WIRE.md)), CALC, METRONOME, MINES, AES TEXT (research only, for a dummy load): put into the external flash from the [Apps page](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#apps), source in [UV-5R-Mini-Apps](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps) |
-| BLUETOOTH | BLE SCAN, BT BEACON, BT SERIAL, BT CHIRP, BT INFO ([docs/BLUETOOTH.md](docs/BLUETOOTH.md)), FIND HUB (experimental, off by default, [docs/FINDHUB.md](docs/FINDHUB.md)) |
-| ABOUT | name, version, build, radio kind; **1** opens SYSTEM INFO |
-
-Bandwidth (MENU › BANDWIDTH or the BW key) is WIDE, NARROW, or BROADCAST between 64 and 108 MHz. Text (channel
-names, call signs) is typed on the keypad as on a phone: 2 = A B C, F switches to numbers. Each app has its own
-switch in `features.mk`; the web flasher starts with SUB-GHZ and APRS off, as experimental (Bluetooth is on). Keys, menus
-and typing: **[docs/RADIO.md](docs/RADIO.md)**.
-
-## Screenshots
-
-Drawn on a PC by the firmware's own screen code (`python tests/ui_preview.py --screenshots`), 4x size.
-
-| Main screen | Receiving, long channel name on B | Typing a frequency | Broadcast FM in the VFO |
-| --- | --- | --- | --- |
-| ![Main screen](docs/screenshots/main_idle.png) | ![Receiving](docs/screenshots/main_rx.png) | ![Typing a frequency](docs/screenshots/main_entry.png) | ![Broadcast FM on A](docs/screenshots/main_wfm.png) |
-
-| Channels by name | A long name on two lines | NAME ONLY: a name on two large lines |
+| Feature | What it does | Upstream |
 | --- | --- | --- |
-| ![Channels by name](docs/screenshots/main_names.png) | ![Receiving on a named channel](docs/screenshots/main_names_rx.png) | ![Name only](docs/screenshots/main_simple.png) |
+| SHOW A AS / SHOW B AS: NAME ONLY | The channel's name large, `CH-005` small, no frequency and no tags row (FM, W, H, shift, tone, squelch). Stock and CHIRP see it as NAME | [#92](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/pull/92), [issue 90](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/90) |
+| SIMPLE MENU | A hidden item (SYSTEM, after PC INSTALL; switch on with `=` held to reach it). MENU then opens one list of seven: VOLUME, SQUELCH, BACKLIGHT, BATTERY, SCAN, LOCK KEYS, ABOUT. V/M, A/B, `*`, F and the digit shortcuts do nothing; UP/DOWN, three digits for a channel, PTT and the lamp work. Switched on with `=` held, the full menu is back for that session | [#93](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/pull/93), [issue 91](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/91) |
+| Long names on two large lines | In NAME ONLY a name over 9 characters goes on two lines of the large font, split at the space nearest the middle. A `\|` or `^` in the name breaks the line there and is not shown (`FIRE\|RESCUE`; CHIRP takes `^`, the web CPS and the keypad take `\|`) | not yet offered |
 
-| Menu: sections | A section, numbered on from the last | Typing a channel name (ABC: letters) | Hidden items (switched on with `=` held) |
-| --- | --- | --- | --- |
-| ![Menu](docs/screenshots/menu.png) | ![Channel section](docs/screenshots/menu_channel.png) | ![Channel name](docs/screenshots/menu_name.png) | ![Hidden menu items](docs/screenshots/menu_hidden.png) |
-
-| FM radio | Spectrum | Signal meter | Channel book | System info | Snake |
-| --- | --- | --- | --- | --- | --- |
-| ![FM radio](docs/screenshots/app_fm.png) | ![Spectrum](docs/screenshots/app_spectrum.png) | ![Signal meter](docs/screenshots/app_meter.png) | ![Channel book](docs/screenshots/app_channels.png) | ![System info](docs/screenshots/app_sysinfo.png) | ![Snake](docs/screenshots/app_snake.png) |
-
-## Getting it on a radio
-
-Read [docs/TESTING.md](docs/TESTING.md) first: back up your radio's flash ([how](docs/DUMP.md); it holds your calibration) and know the
-rescue route. Then either:
-
-- **The web flasher** (Chrome or Edge on a desktop): <https://megathelegend.github.io/Open-UV5R-Mini/flash.html>
-  (the site's front page, <https://megathelegend.github.io/Open-UV5R-Mini/>, says what the project is). It builds
-  the firmware in your browser with the switches you pick, fetches the stock file and MM9PDY's loader patch itself,
-  checks everything and flashes over the K1 cable. How it works: [docs/WEB-FLASHER.md](docs/WEB-FLASHER.md).
-- **Your own build**: [docs/BUILDING.md](docs/BUILDING.md) has every step, from the tools to a file on the radio. In
-  short, after the one-time set-up: `make ufw TOOLCHAIN=<pi32v2-llvm>/bin`.
-
-A release tag (`v1.0.22`) makes a draft GitHub release with `firmware.bin` for a few switch sets, never a `.ufw` (that
-would hold Baofeng's loader); `tools/mkufw.py` or the web flasher combines one with your own stock file.
-
-## Working on it
-
-Download the stock file for your radio (links above) into `firmware/`. It isn't in this repo, because it's
-Baofeng's code.
-
-```powershell
-python tools/setup.py                                                      # check and unpack it into build/
-python tools/uv5r_flasher.py                                               # flasher, with an emulated radio to practise on
-```
-
-Using Claude Code or another AI agent? Point it at [AGENTS.md](AGENTS.md): the rules, the context and how to
-contribute.
-
-| Folder | What's in it |
+| NAME ONLY, one VFO shown | Both sides |
 | --- | --- |
-| `src/` | The radio firmware: `driver/` (chips), `radio/` (radio behaviour), `store/` (calibration, channels, settings), `app/` (keys, main loop, apps), `ui/` (screens, icons), `update/` (cable update mode), `bt/` (Bluetooth), `platform/jl_sdk/` (glue for JieLi's libraries), `bsp/` |
-| `assets/` | Icons as editable pixel-art text, turned into C by `tools/mkassets.py` |
-| `tools/` | Unpack, build, check and flash `.ufw` files; disassembler; `tools/lift/` turns stock code into C for reading; remote control (`radiomon.py`), Bluetooth bridge for CHIRP (`ble_serial.py`), sub-GHz helpers |
-| `web/` | The web builder and flasher |
-| `emu/` | Emulator: runs our image for tests, and traces what the stock code does |
-| `tests/` | Tests run on the PC, and a preview of the screen (`tests/ui_preview.py`) |
-| `docs/` | Everything else, listed below |
-| `build/` | Generated locally; never committed (it holds stock-derived files) |
+| ![Name only](docs/screenshots/main_simple.png) | ![Both sides](docs/screenshots/main_simple_both.png) |
 
-Folder rules, naming and how assets are stored: **[docs/LAYOUT.md](docs/LAYOUT.md)**.
+A radio set up for handing out: channels and names programmed (CHIRP or upstream's web CPS), MEMORY mode, WATCH MODE
+SINGLE VFO, SHOW A AS NAME ONLY, TX LOCK as the licence allows, then SIMPLE MENU on.
 
-## Docs
+## Roadmap
 
-| Doc | Read it for |
+| Item | Status |
 | --- | --- |
-| [ROADMAP](docs/ROADMAP.md) | What's done, what was tried on a radio, and what's next |
-| [RADIO](docs/RADIO.md) | Using the firmware: keys, menus, typing text, remote control from the PC |
-| [TESTING](docs/TESTING.md) | Flashing a radio safely, crashes, and getting back to stock |
-| [DUMP](docs/DUMP.md) | A full backup of your radio (flash dump) before you flash anything, step by step |
-| [BUILDING](docs/BUILDING.md) | Building the firmware and putting it on a radio: tools, commands, feature switches |
-| [WEB-FLASHER](docs/WEB-FLASHER.md) | The web builder and flasher: use, what the site holds, tests |
-| [MAKE-APPS](docs/MAKE-APPS.md) | Make your own app on the web page and install it |
-| [BLUETOOTH](docs/BLUETOOTH.md) | Bluetooth: the apps, CHIRP over Bluetooth, pairing, how the BLE backend works |
-| [PATCH-UPDATE](docs/PATCH-UPDATE.md) | Apps and system updates in a running radio, and where they sit in the flash |
-| [BITCHAT](docs/BITCHAT.md), [TEXT](docs/TEXT.md), [FINDHUB](docs/FINDHUB.md) | Those apps |
-| [LAYOUT](docs/LAYOUT.md) | Where code goes, naming, and how icons and other assets are stored |
-| [MATCHING](docs/MATCHING.md) | The byte-for-byte stock rebuild |
-| [RE-NOTES](docs/RE-NOTES.md) | Hardware findings: pins, chips, memory |
-| [FIRMWARE](docs/FIRMWARE.md) | The `.ufw` file format |
-| [UPDATE-MODE](docs/UPDATE-MODE.md) | How the radio receives new firmware |
-| [EMULATOR](docs/EMULATOR.md) | The emulator |
-| [LIFTER](docs/LIFTER.md) | Reading the stock code as C |
-| [K5-FEATURES](docs/K5-FEATURES.md) | The features of the UV-K5 and other firmwares, and which of them we have |
-| [THIRD-PARTY](docs/THIRD-PARTY.md) | Third-party code and libraries, and their licences |
+| NAME ONLY display | done, tried on one NRFB radio |
+| SIMPLE MENU | done, tried on one NRFB radio |
+| Long names on two large lines, `\|` or `^` as the break | done, PC only |
+| Strip the `\|` or `^` mark on the other screens that show names (lists, HEARD, scan) | todo |
+| Channel-only mode: no VFO reachable at all while SIMPLE MENU is on | todo |
+| Volume floor and ceiling for a lent radio | todo |
+
+## How the fork relates to upstream
+
+- `simple` is the fork's branch: upstream `main` plus the features above, merged from upstream regularly. Each
+  feature is also a small branch of its own (`name-only-display`, `simple-menu`, `name-lines`) and is offered upstream
+  as a pull request when it fits there. Nothing else is merged into `simple` before upstream takes it.
+- The only fork-only change is the two workflow triggers (`.github/workflows/build.yml`, `pages.yml`), which run on
+  `simple`. The fork's own build of the web page is at
+  [chicago-offline.github.io/Open-UV5R-Mini](https://chicago-offline.github.io/Open-UV5R-Mini/); pick the `simple`
+  branch there, as the page defaults to upstream's newest release tag.
+- The rules of upstream's [AGENTS.md](AGENTS.md) apply here unchanged: no Baofeng code, no flashing for anyone, the
+  calibration and `VM` are never written, transmit stays within legal bands by default.
 
 ## Licence
 
-[MIT with the Commons Clause](LICENSE.md). If you share it or something made from it, credit this project and link to
-the original repository. You may use, copy, change and share this, also inside a business. You may
-not sell it, or sell a product or service whose value comes mostly from it. This summary is not the licence; the text
-in [LICENSE.md](LICENSE.md) is.
+[MIT with the Commons Clause](LICENSE.md), as upstream. If you share it or something made from it, credit the original
+project and link to it. You may use, copy, change and share this, also inside a business. You may not sell it, or sell
+a product or service whose value comes mostly from it. This summary is not the licence; the text in
+[LICENSE.md](LICENSE.md) is.
 
 Third-party parts keep their own licences ([docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)).
