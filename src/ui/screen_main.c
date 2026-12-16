@@ -242,6 +242,62 @@ static void draw_no_tx(uint8_t y)
 	ST7735S_End();
 }
 
+/* A '|' or '^' in a channel's name asks for a line break there (the character is not drawn). */
+static bool is_break(char c)
+{
+	return c == '|' || c == '^';
+}
+
+static bool has_break(const char *t)
+{
+	for (; *t; t++)
+		if (is_break(*t))
+			return true;
+	return false;
+}
+
+/* Where a name breaks in two: at its break character, else at the space nearest the middle, else half way. A space
+ * counts only where both parts fit `max` characters. Returns the first part's length; *skip is 1 when the character
+ * at the cut is dropped. */
+static unsigned name_cut(const char *t, unsigned len, unsigned max, unsigned *skip)
+{
+	unsigned cut = (len + 1) / 2;
+
+	*skip = 1;
+	for (unsigned i = 0; i < len; i++)
+		if (is_break(t[i]))
+			return i;
+	for (unsigned d = 0; d <= len / 2; d++) {
+		if (cut >= d && cut - d > 0 && t[cut - d] == ' ' && cut - d <= max && len - (cut - d) - 1 <= max)
+			return cut - d;
+		if (cut + d < len && t[cut + d] == ' ' && cut + d <= max && len - (cut + d) - 1 <= max)
+			return cut + d;
+	}
+	*skip = 0;
+	return cut;
+}
+
+/* One line of the big text: the installed font when there is one, `ufont` allows it (names only) and `n` characters
+ * fit, else the built-in large font padded to its 9 characters so older text is covered. */
+static void big_line(const char *t, unsigned n, bool ufont, uint8_t x, uint8_t ly, uint16_t c)
+{
+	if (ufont && UFONT_Ready() && n * UFONT_Width() <= LCD_WIDTH - x - 2u) {
+		/* the whole 14-pixel line from x, so a longer name from before leaves nothing of itself */
+		ST7735S_FillRect(x, ly, (uint8_t)(LCD_WIDTH - x), 14, COLOR_BG);
+		UFONT_Print(t, x, (uint8_t)(ly + (14u - UFONT_Height()) / 2u), c, COLOR_BG, (uint8_t)n);
+	} else {
+		char p[10];
+		unsigned i = 0;
+
+		for (; i < 9 && i < n; i++)
+			p[i] = t[i];
+		for (; i < 9; i++)
+			p[i] = ' ';
+		p[9] = 0;
+		UI_PrintString(p, x, ly, c, COLOR_BG, 2);
+	}
+}
+
 static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 {
 	const UiSide_t *s = &v->side[n], *o = &s_shown.side[n];
@@ -272,48 +328,50 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 	}
 	if (!a && (changed || s->meter != o->meter || s->state != o->state))
 		draw_meter((uint8_t)(y + 1), s->meter, s->state);
+	/* NAME ONLY: the tags row stays empty, and a name on two large lines reaches into it, so it is cleared before
+	 * the big text is drawn */
+	if (s->plain && (full || !o->plain))
+		ST7735S_FillRect(0, (uint8_t)(y + tags), LCD_WIDTH, 9, COLOR_BG);
 	if (typing) {
 		if (!full && !typed && o->rx_only)
 			ST7735S_FillRect(0, (uint8_t)(y + big), LCD_WIDTH, 14, COLOR_BG);
 		if (full || !typed || differ(v->entry, s_shown.entry))
 			UI_PrintString(v->entry, 10, (uint8_t)(y + big), COLOR_WARN, COLOR_BG, 2);
 	} else if (full || typed || active != was || s->freq != o->freq || differ(s->big, o->big) || s->state != o->state
-	           || s->rx_only != o->rx_only) {
+	           || s->rx_only != o->rx_only || s->plain != o->plain) {
 		uint8_t bx = s->rx_only ? NOTX_X : 10u;
 		const char *t = s->big[0] ? s->big : UI_FormatFreq(b, s->freq);
-		if (!full)                           /* the lowest row of a name that was on two lines */
+		unsigned len = length(t), skip = 0, cut = 0;
+		bool brk = s->big[0] && has_break(t);         /* the name asks for two lines */
+		bool two = brk || len > 9;
+		/* NAME ONLY has no tags row: a name on two lines gets two large ones, 16 pixels apart, when both parts
+		 * fit the 9 characters */
+		bool tall = two && s->plain && s->big[0];
+		if (two) {
+			cut = name_cut(t, len, tall ? 9u : 12u, &skip);
+			if (cut > 9 || len - cut - skip > 9)
+				tall = false;
+		}
+		if (!full) {                         /* the lowest row of a name that was on two lines */
 			ST7735S_FillRect(0, (uint8_t)(y + big + 14), LCD_WIDTH, 1, COLOR_BG);
+			if (o->plain)                    /* a second large line before: its room, down to the tags row's end */
+				ST7735S_FillRect(0, (uint8_t)(y + big + 16), LCD_WIDTH, 16, COLOR_BG);
+		}
 		if (!full && s->rx_only != o->rx_only)   /* the big line starts somewhere else: all of it cleared */
 			ST7735S_FillRect(0, (uint8_t)(y + big), LCD_WIDTH, 14, COLOR_BG);
 		if (s->rx_only)
 			draw_no_tx((uint8_t)(y + big + 1));   /* the middle of the 14-pixel line */
-		unsigned len = length(t);
 		if (!full && s->big[0] && UFONT_Ready() && len * UFONT_Width() > LCD_WIDTH - bx - 2u)
 			ST7735S_FillRect(bx, (uint8_t)(y + big), (uint8_t)(LCD_WIDTH - bx), 14, COLOR_BG);   /* a wide font name before */
-		if (s->big[0] && UFONT_Ready() && len * UFONT_Width() <= LCD_WIDTH - bx - 2u) {
-			/* a channel's name in its installed font: the whole 14-pixel line from bx, so a longer name from
-			 * before leaves nothing of itself */
-			ST7735S_FillRect(bx, (uint8_t)(y + big), (uint8_t)(LCD_WIDTH - bx), 14, COLOR_BG);
-			UFONT_Print(t, bx, (uint8_t)(y + big + (14u - UFONT_Height()) / 2u), freq_color(s, active), COLOR_BG,
-			            (uint8_t)len);
-		} else if (len <= 9) {                  /* large, 9 characters */
-			char p[10];
-			unsigned i = 0;
-			for (; i < 9 && t[i]; i++)
-				p[i] = t[i];
-			for (; i < 9; i++)
-				p[i] = ' ';
-			p[9] = 0;
-			UI_PrintString(p, bx, (uint8_t)(y + big), freq_color(s, active), COLOR_BG, 2);
+		if (!two) {
+			big_line(t, len, s->big[0], bx, (uint8_t)(y + big), freq_color(s, active));
+		} else if (tall) {
+			big_line(t, cut, true, bx, (uint8_t)(y + big), freq_color(s, active));
+			big_line(t + cut + skip, len - cut - skip, true, bx, (uint8_t)(y + big + 16), freq_color(s, active));
 		} else {
-			/* too long for large: two lines of small text, split at the space nearest the middle (dropped), or
-			 * half way through a name with no space */
+			/* too long for large: two lines of small text */
 			char l1[13], l2[13];
-			unsigned cut = (len + 1) / 2, skip = 0, i;
-			for (unsigned d = 0; d <= len / 2; d++) {
-				if (cut >= d && cut - d > 0 && t[cut - d] == ' ') { cut -= d; skip = 1; break; }
-				if (cut + d < len && t[cut + d] == ' ') { cut += d; skip = 1; break; }
-			}
+			unsigned i;
 			for (i = 0; i < cut && i < 12; i++)
 				l1[i] = t[i];
 			l1[i] = 0;
@@ -325,14 +383,11 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 			UI_PrintString(l2, bx, (uint8_t)(y + big + 8), freq_color(s, active), COLOR_BG, 1);
 		}
 	}
-	if (s->plain) {                      /* NAME ONLY: the tags row stays empty */
-		if (full || !o->plain)
-			ST7735S_FillRect(0, (uint8_t)(y + tags), LCD_WIDTH, 9, COLOR_BG);
-	} else if (full || o->plain || active != was || s->am != o->am || s->narrow != o->narrow || s->wfm != o->wfm
+	if (!s->plain && (full || o->plain || active != was || s->am != o->am || s->narrow != o->narrow || s->wfm != o->wfm
 	    || s->high_power != o->high_power
 	    || s->squelch != o->squelch
 	    || differ(s->mode, o->mode)
-	    || s->shift != o->shift || s->tone_kind != o->tone_kind || differ(s->tone, o->tone))
+	    || s->shift != o->shift || s->tone_kind != o->tone_kind || differ(s->tone, o->tone)))
 		draw_tags(s, (uint8_t)(y + tags), active);
 }
 

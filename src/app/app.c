@@ -620,6 +620,9 @@ static void side_view(UiSide_t *u, uint8_t n, const Vfo_t *vf, bool mr, int ch, 
 		} else {
 			*p++ = ' ';
 			copy_text(p, name, (unsigned)(sizeof u->label - (unsigned)(p - u->label)));
+			for (; *p; p++)              /* a line break mark in the name ('|' or '^', screen_main.c) is not shown */
+				if (*p == '|' || *p == '^')
+					*p = ' ';
 		}
 		if (dm == 2)
 			copy_text(u->big, u->label, 7);

@@ -5,12 +5,12 @@ bool gTextActive;
 
 /* the characters on each key in letters mode, most used first; the digit last */
 static const char *const TAPS[10] = {
-	" 0", ".-/,?!'+#*()1", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8", "WXYZ9"
+	" 0", ".-/,?!'+#*()|1", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8", "WXYZ9"
 };
 
 /* every character a field allows, in the order UP/DOWN goes through them */
 static const char ALL_FREE[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-/?!'+#*()=:;@&%\"<>$_";
-static const char ALL_NAME[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./+#*()";
+static const char ALL_NAME[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./+#*()|";   /* '|': a line break on the main screen */
 static const char ALL_CALL[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
 
 static const char *allowed(const TextEntry_t *t)

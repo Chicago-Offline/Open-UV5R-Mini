@@ -184,17 +184,19 @@ int main(int argc, char **argv)
 		UI_MainDraw(&n, false);
 		snprintf(path, sizeof path, "%s/main_rxonly.ppm", dir);
 		dump(path);
-		/* SHOW A AS NAME ONLY with WATCH MODE SINGLE VFO: the name, the channel number, no tags; then both sides */
+		/* SHOW A AS NAME ONLY with WATCH MODE SINGLE VFO: the name, the channel number, no tags. A name over 9
+		 * characters goes on two large lines in the tags row's room, split at the space nearest the middle, or at a
+		 * '|' in the name, which is not drawn. Then both sides */
 		memset(&n, 0, sizeof n);
 		side(&n.side[0], 46256250u, "CH-001", UI_TONE_CTCSS, "141.3");
-		strcpy(n.side[0].big, "EVENT 1");
+		strcpy(n.side[0].big, "PARKING LOTS");
 		n.side[0].plain = true;
 		n.side[0].high_power = true;
 		n.side[0].meter = 4;
 		n.side[0].state = UI_STATE_RX;
 		n.side[0].squelch = 3;
 		side(&n.side[1], 46262500u, "CH-002", UI_TONE_DCS, "D023N");
-		strcpy(n.side[1].big, "STAFF");
+		strcpy(n.side[1].big, "FIRE|RESCUE");
 		n.side[1].plain = true;
 		n.side[1].squelch = 3;
 		n.single = true;
@@ -206,6 +208,15 @@ int main(int argc, char **argv)
 		n.single = false;
 		UI_MainDraw(&n, true);
 		snprintf(path, sizeof path, "%s/main_simple_both.ppm", dir);
+		dump(path);
+		/* a short name again: the second large line goes; then side B to NAME mode: the tags row comes back */
+		strcpy(n.side[0].big, "EVENT 1");
+		UI_MainDraw(&n, false);
+		snprintf(path, sizeof path, "%s/main_simple_short.ppm", dir);
+		dump(path);
+		n.side[1].plain = false;
+		UI_MainDraw(&n, false);
+		snprintf(path, sizeof path, "%s/main_simple_back.ppm", dir);
 		dump(path);
 	}
 	for (v.fkey = UI_F_NEWS; v.fkey <= UI_F_BT_WAITS; v.fkey++) {   /* the place on the left of the bar */
