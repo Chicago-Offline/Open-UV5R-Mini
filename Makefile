@@ -72,8 +72,8 @@ all: $(TARGET).bin
 # given (what `make ENABLE_X=...` passed, from MAKEOVERRIDES), else features.mk's default: features.mk may force a switch off afterwards
 # (FM transmit and Bluetooth need the FM radio), and that must not change the code. web/lib/cfg.js is the page's copy
 # of this; tests/web_make_host.py checks the two agree.
-CFG_NAMES := $(shell sed -n 's/^\([A-Z][A-Z_]*\)[[:space:]]*?=.*/\1/p' features.mk)
-CFG_DEFS := $(shell sed -n 's/^\([A-Z][A-Z_]*\)[[:space:]]*?=[[:space:]]*\([0-9]*\).*/\1=\2/p' features.mk)
+CFG_NAMES := $(shell sed -n 's/^\([A-Z][A-Z0-9_]*\)[[:space:]]*?=.*/\1/p' features.mk)
+CFG_DEFS := $(shell sed -n 's/^\([A-Z][A-Z0-9_]*\)[[:space:]]*?=[[:space:]]*\([0-9]*\).*/\1=\2/p' features.mk)
 cfgdef = $(patsubst $(1)=%,%,$(filter $(1)=%,$(CFG_DEFS)))
 cfgval = $(if $(filter $(1)=%,$(MAKEOVERRIDES)),$(patsubst $(1)=%,%,$(filter $(1)=%,$(MAKEOVERRIDES))),$(call cfgdef,$(1)))
 CFG_BITS := $(foreach n,$(CFG_NAMES),$(if $(filter REGION,$(n)),$(if $(filter 2 3,$(call cfgval,$(n))),1,0) $(if $(filter 1 3,$(call cfgval,$(n))),1,0),$(if $(filter 1,$(call cfgval,$(n))),1,0)))
@@ -186,25 +186,35 @@ $(NRFB_TARGET).bin: $(BUILD)/image-nrfb.elf
 
 # The update file: our app in the app slot of the stock .ufw with the stock loader added (docs/BUILDING.md).
 # The base is made once from the two downloaded files in firmware/ (kept outside git):
-#   the stock file                 firmware/stock-nrf-v0.27.ufw
+#   the stock file                 firmware/stock-nrf-v0.27-hw1.7.ufw
 #   MM9PDY's to-stock patch        firmware/uv5rmini-fw-to-stock-nrf-v0.27-hw1.7-1.1.0.patch.json (adds the loader)
-# NRFB (make ufw-nrfb): firmware/stock-nrfb-v0.04.ufw and MM9PDY's NRFB to-stock patch 1.0.0 (his NRFB layout loader,
+# NRFB (make ufw-nrfb): firmware/stock-nrfb-v0.04-hw1.7.ufw and MM9PDY's NRFB to-stock patch 1.0.0 (his NRFB layout loader,
 # L1-v2), giving build/open-uv5r-mini-nrfb.ufw.
+# python.org's installer gives Windows a python and no python3; most Linux and macOS systems have only python3
+ifeq ($(OS),Windows_NT)
 PYTHON ?= python
-STOCK_UFW ?= firmware/stock-nrf-v0.27.ufw
+else
+PYTHON ?= python3
+endif
+STOCK_UFW ?= firmware/stock-nrf-v0.27-hw1.7.ufw
 TO_STOCK_PATCH ?= firmware/uv5rmini-fw-to-stock-nrf-v0.27-hw1.7-1.1.0.patch.json
 REF_UFW := build/stock-flashable-reference.ufw
 BASE_UFW ?= $(REF_UFW)
 UFW := build/open-uv5r-mini.ufw
-NRFB_STOCK_UFW ?= firmware/stock-nrfb-v0.04.ufw
+NRFB_STOCK_UFW ?= firmware/stock-nrfb-v0.04-hw1.7.ufw
 NRFB_TO_STOCK_PATCH ?= firmware/uv5rmini-fw-to-stock-nrfb-v0.04-hw1.7-1.0.0.patch.json
 NRFB_REF_UFW := build/stock-nrfb-flashable-reference.ufw
 NRFB_UFW := build/open-uv5r-mini-nrfb.ufw
 # NRFB radios shipped with V0.05 take the same firmware in their own stock file, with their own loader (make ufw-nrfb05)
-NRFB05_STOCK_UFW ?= firmware/stock-nrfb-v0.05.ufw
+NRFB05_STOCK_UFW ?= firmware/stock-nrfb-v0.05-hw1.7.ufw
 NRFB05_TO_STOCK_PATCH ?= firmware/uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.patch.json
 NRFB05_REF_UFW := build/stock-nrfb05-flashable-reference.ufw
 NRFB05_UFW := build/open-uv5r-mini-nrfb-v0.05.ufw
+# NRF radios of hardware V1.0 that came with V0.26: the NRF firmware laid out for their shorter app slot.
+# make ufw-nrfhw10 ENABLE_SWAP_PTT=1   (their two PTT buttons are the other way round)
+NRFHW10_STOCK_UFW ?= firmware/stock-nrf-v0.26-hw1.0.ufw
+NRFHW10_REF_UFW := build/stock-nrfhw10-flashable-reference.ufw
+NRFHW10_UFW := build/open-uv5r-mini-nrf-hw1.0.ufw
 
 # Icons: assets/icons/*.txt -> src/ui/icons.c / icons.h (generated, committed; docs/LAYOUT.md).
 assets:
@@ -226,6 +236,14 @@ $(NRFB05_REF_UFW): $(NRFB05_STOCK_UFW) $(NRFB05_TO_STOCK_PATCH)
 	@mkdir -p build
 	$(PYTHON) tools/ufwpatch.py apply $(NRFB05_TO_STOCK_PATCH) $(NRFB05_STOCK_UFW) -o $@
 
+$(NRFHW10_REF_UFW): $(NRFHW10_STOCK_UFW) $(TO_STOCK_PATCH)
+	@mkdir -p build
+	$(PYTHON) tools/ufwpatch.py apply $(TO_STOCK_PATCH) $(NRFHW10_STOCK_UFW) -o $@
+
+ufw-nrfhw10: $(TARGET).bin $(NRFHW10_REF_UFW)
+	$(PYTHON) tools/mkufw.py --base $(NRFHW10_REF_UFW) --app $(TARGET).bin -o $(NRFHW10_UFW)
+	$(PYTHON) tools/ufwcheck.py $(NRFHW10_UFW) --app $(TARGET).bin
+
 ufw-nrfb05: $(NRFB_TARGET).bin $(NRFB05_REF_UFW)
 	$(PYTHON) tools/mkufw.py --base $(NRFB05_REF_UFW) --app $(NRFB_TARGET).bin -o $(NRFB05_UFW)
 	$(PYTHON) tools/ufwcheck.py $(NRFB05_UFW) --app $(NRFB_TARGET).bin
@@ -242,6 +260,11 @@ flashimg: ufw
 
 # Host syntax check with any GCC/Clang (no pi32v2 toolchain needed).
 check:
+	$(PYTHON) tests/display_host.py
+	$(PYTHON) tests/display_host.py --names16
+	$(PYTHON) tools/mkfont9x12.py --check
+	$(PYTHON) tests/battery_full_host.py
+	$(PYTHON) tests/scan_candidate_host.py
 	$(PYTHON) tests/scanskip_host.py
 	$(PYTHON) tools/mkassets.py --check
 	$(PYTHON) tools/mkapi.py --check
@@ -268,16 +291,23 @@ check:
 	$(PYTHON) tests/cw_app_host.py
 	node tests/rf_example_host.mjs
 	node tests/pin_example_host.mjs
+	$(PYTHON) tests/channel_names_features_host.py
+	$(PYTHON) tools/mkfont9x12.py --check
+	$(PYTHON) tests/channel_names_host.py
 	node tests/cps_host.mjs
 	node tests/fontpack_host.mjs
 	$(PYTHON) tests/fontpack_c_host.py
-	python tests/pin_host.py
-	python tests/analog_host.py
-	python tests/adc_host.py
+	$(PYTHON) tests/pin_host.py
+	$(PYTHON) tests/analog_host.py
+	$(PYTHON) tests/adc_host.py
 	$(PYTHON) tests/version_host.py
+	$(PYTHON) tests/scan_view_host.py
 	$(PYTHON) tests/ui_preview.py
 	$(PYTHON) tests/flasher_guard.py
 	$(PYTHON) tests/extflash_fence_host.py
+	$(PYTHON) tests/extflash_map_host.py
+	$(PYTHON) tests/channel_names_program_host.py
+	$(PYTHON) tests/ui_preview.py --names16
 	$(PYTHON) tests/zones_host.py
 	$(PYTHON) tests/theme_host.py
 	$(PYTHON) tests/userfont_host.py

@@ -16,6 +16,7 @@ import { entry, ourRows, fetchOurs, sumOf, OURS } from '../web/lib/ours.js';
 import { withApp } from '../web/lib/ownbuild.js';
 import { appNames, appCode, buildCode, extImage, manifestOf, sourcesOfApp, APPS_DIR } from './userbuild.mjs';
 import { MODULES, UNIT, roomOf, crc32, verText } from '../web/lib/patch.js';
+import { PYTHON, ISA } from './python.mjs';
 
 let bad = 0;
 const check = (ok, what) => { bad += !ok; console.log((ok ? 'ok    ' : 'FAIL  ') + what); };
@@ -71,7 +72,7 @@ for (const n of EXTRA) {
 }
 for (const n of EXTRA) {
   const m = manifestOf(n), e = ents.find(x => x.name === m.name);
-  check(/^\w+\.c(pp)?$/.test(sourcesOfApp(n)[0]) && sourcesOfApp(n)[0].startsWith(n + '.') && m.picture === n + '.png' && e.title === m.title && e.text === m.description && e.author === (m.author || '') && e.cat === (m.mod ? 'Hardware mod' : m.category) && verText(e.ver) === m.version && (m.mod || e.rf ? e.warn.includes(m.warning || '') : e.warn === (m.warning || '')), `${n}: the card is what its manifest says`);
+  check(/^\w+\.c(pp)?$/.test(sourcesOfApp(n)[0]) && sourcesOfApp(n)[0].startsWith(n + '.') && m.picture === n + '.png' && e.title === m.title && e.text === m.description && e.author === (m.author || '') && e.cat === (m.mod ? 'Hardware mod' : /^[ \t]*#[ \t]*define[ \t]+APP_HOME[ \t]+1/m.test(ex(n)) ? 'Home screens' : m.category) && verText(e.ver) === m.version && (m.mod || e.rf ? e.warn.includes(m.warning || '') : e.warn === (m.warning || '')), `${n}: the card is what its manifest says`);
 }
 check(radio.ext.length === Math.min(EXTRA.length, 32) && new Set(radio.ext.map(m => m.id)).size === radio.ext.length, 'up to 32 of them in one radio: ' + radio.ext.map(m => `${m.id} ${m.name}`).join(', '));
 check(radio.shelf.free === 255 - radio.ext.reduce((a, m) => a + m.sectors, 0), `${radio.shelf.free * 4} KB left`);
@@ -185,7 +186,7 @@ if (process.argv.includes('--emu')) {
     if (process.env.ONLY && process.env.ONLY !== n) continue;
     const code = n === 'crypt' ? readFileSync('tests/crypt_app.c', 'utf8') : ex(n);
     const heard = [], b = await buildCode(code);
-    const q = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--ext', extImage([b])], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const q = spawn(PYTHON, ['emu/boot_chain.py', '--isa', ISA, '--serve', '--ext', extImage([b])], { stdio: ['pipe', 'pipe', 'inherit'] });
     const e = new LineLink();
     createInterface({ input: q.stdout }).on('line', s => { if (/@sig/.test(s)) heard.push(s.slice(s.indexOf('@sig') + 5).trim()); if (s !== '.' && s[0] !== '#') e.gotText(s + '\n'); });
     e.write = async x => { q.stdin.write(new TextDecoder().decode(x).replace(/\r\n/, '\n') + '\n\n'); };

@@ -30,6 +30,7 @@ made for one kind of radio onto the other.
 | SHOW A AS / SHOW B AS: NAME ONLY | The channel's name large, `CH-005` small, no frequency and no tags row (FM, W, H, shift, tone, squelch). Stock and CHIRP see it as NAME | [#92](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/pull/92), [issue 90](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/90) |
 | SIMPLE MENU | A hidden item (SYSTEM, after PC INSTALL; switch on with `=` held to reach it). MENU then opens one list of seven: VOLUME, SQUELCH, BACKLIGHT, BATTERY, SCAN, LOCK KEYS, ABOUT. V/M, A/B, `*`, F and the digit shortcuts do nothing; UP/DOWN, three digits for a channel, PTT and the lamp work. Switched on with `=` held, the full menu is back for that session | [#93](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/pull/93), [issue 91](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/91) |
 | Long names on two large lines | In NAME ONLY a name over 9 characters goes on two lines of the large font, split at the space nearest the middle. A `\|` or `^` in the name breaks the line there and is not shown (`FIRE\|RESCUE`; CHIRP takes `^`, the web CPS and the keypad take `\|`) | not yet offered |
+| SHOW TAGS | NAME ONLY normally hides the tags row. SHOW TAGS (SYSTEM, under SHOW B AS) puts it back, so the name stays large while FM/AM, W/N, power, shift, tone and squelch are still visible. OFF by default, which is how NAME ONLY has always looked | [#92](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/pull/92) (asked for by werdal81-lang) |
 
 | NAME ONLY, one VFO shown | Both sides |
 | --- | --- |
@@ -44,6 +45,7 @@ SINGLE VFO, SHOW A AS NAME ONLY, TX LOCK as the licence allows, then SIMPLE MENU
 | --- | --- |
 | NAME ONLY display | done, tried on one NRFB radio |
 | SIMPLE MENU | done, tried on one NRFB radio |
+| SHOW TAGS | done, PC only |
 | Long names on two large lines, `\|` or `^` as the break | done, PC only |
 | Strip the `\|` or `^` mark on the other screens that show names (lists, HEARD, scan) | todo |
 | Channel-only mode: no VFO reachable at all while SIMPLE MENU is on | todo |

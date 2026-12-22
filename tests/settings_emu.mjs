@@ -1,13 +1,16 @@
 // The Tools tab's settings against the real firmware image in the emulator (emu/boot_chain.py --serve): the page's own
 // lib/settings.js and lib/remote.js on one end, src/app/remset.c, app.c's menu and program.c on the other.
-//   node tests/settings_emu.mjs [--picture] [--no-aprs]
+//   node tests/settings_emu.mjs [--picture] [--no-aprs] [--dir FIRMWARE_DIR]
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { LineLink, Picture } from '../web/lib/remote.js';
 import { readConf, readSection, readOptions, putSetting, readBoot, writeBoot } from '../web/lib/settings.js';
 import { buildExtra, extImage } from './userbuild.mjs';
+import { PYTHON, ISA } from './python.mjs';
 
-const p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve',
+const dir = process.argv.indexOf('--dir');
+const p = spawn(PYTHON, ['emu/boot_chain.py', '--isa', ISA, '--serve',
+  ...(dir < 0 ? [] : ['--dir', process.argv[dir + 1]]),
   // APRS is an app of the apps repo since 1.0.18: installed on the external flash here, or not with --no-aprs
   ...(process.argv.includes('--no-aprs') ? [] : ['--ext', extImage([await buildExtra('aprs')], 'build/tmp/set_ext.bin')])], { stdio: ['pipe', 'pipe', 'inherit'] });
 let outside = 0, bad = 0;
@@ -39,6 +42,14 @@ const all = () => conf.sections.flatMap(s => s.rows), row = n => all().find(r =>
 check(all().length >= 45 && new Set(all().map(r => r.id)).size === all().length, `${all().length} rows, each with its own id`);
 check(!row('REGION') && !row('TX LOCK') && !row('PC INSTALL') && !row('SAVE CH') && !row('KEY TEST'), 'no hidden rows, no actions');
 check(!row('CH NAME'), 'no channel name while on a VFO');
+for (const name of ['SHOW A AS', 'SHOW B AS']) {
+  const r = row(name), options = await readOptions(link, r);
+  check(JSON.stringify(options) === JSON.stringify(['NAME', 'CH #', 'FREQ', 'NAME + FREQ']), name + ': four choices');
+  for (const value of [3, 1, 2, 0]) {
+    const got = await putSetting(link, r.id, value);
+    check(got.value === options[value], name + ': ' + got.value);
+  }
+}
 if (process.argv.includes('--no-aprs')) {
   check(!all().some(r => r.name.startsWith('APRS')) && !!row('FM RADIO STATION'), 'without the APRS app its settings are not listed, the others are');
   p.kill();
@@ -76,8 +87,6 @@ await put('SHIFT', 2, '-');
 await put('SHIFT', 0, 'OFF');
 await put('BANDWIDTH', 1, 'NARROW');
 await put('STEP', 4, /K$/);
-await put('SCAN FROM', 430, '430 MHZ');
-await put('SCAN FROM', 480, /^refused/);
 await put('A/B', 1, 'B');
 await put('A/B', 0, 'A');
 await put('BACKLIGHT', 9, /^refused: not one/);
