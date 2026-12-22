@@ -67,8 +67,14 @@ jobs:
       - name: Our apps
         run: git clone -q --depth 1 https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps ~/apps
 
+      # --no-market: the apps clone above is unpinned, so UV-5R-Mini-Apps at HEAD decides whether
+      # this job passes. On 2a42624 one app started using MemoryFeature_t / SYS_FEATURE_MEMORY,
+      # which the older releases mkmarket.mjs builds every app against do not have, and the job
+      # failed three times over. The fork's page is here to flash the fork's firmware; the
+      # ready-built app binaries are upstream's shop window and not worth that coupling. The app
+      # sources and pictures are still published (mksite.py's apps/), only market/ is left out.
       - name: Make the site
-        run: python3 web/tools/mksite.py --apps ~/apps --toolchain-wasm ~/wasm/out --llvm-release ~/llvm-release -o build/site
+        run: python3 web/tools/mksite.py --apps ~/apps --no-market --toolchain-wasm ~/wasm/out --llvm-release ~/llvm-release -o build/site
 
       - name: Check the page's make against GNU make
         run: python3 tests/web_make_host.py --commits 20
