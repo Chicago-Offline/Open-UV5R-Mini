@@ -24,6 +24,8 @@ def function(source, name):
 start = app.index('enum { SET_CHOICES')
 end = app.index('static bool mode_save', start)
 items = app[start:end]
+# the display mode names live with s_simple, above what side_view needs them for, so take them by name
+items += ''.join(line + '\n' for line in app.splitlines() if re.match(r'^#define DISP_', line))
 for name in ['L_DISP']:
     items += next(line + '\n' for line in app.splitlines() if re.match(r'^static .*\b' + name + r'\b', line))
 # Compile the same function bodies used by firmware, without the unrelated application/hardware loop.

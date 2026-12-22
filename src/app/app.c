@@ -160,9 +160,14 @@ static uint8_t  s_batt_show;             /* 0 icon, 1 percent, 2 volts; saved in
  * 3 NAME + FREQ (kept in the apps flash by display_load), then 4 NAME ONLY, ours: the name large, only the
  * channel number small, and no tags row, for a radio that should look like a plain commercial one.
  * Stock's byte then says NAME, and bit 4 (A) or 5 (B) of gStock.ext[EXT_VOLUME] says only.
- * DISP_NAME_ONLY and DISP_N are defined with L_DISP, the list they index. */
+ * The three names for the modes are below, where side_view and display_set can both see them. */
 static uint8_t  s_simple;                /* SIMPLE MENU on (bit 6 of gStock.ext[EXT_VOLUME]); what it does: simple_on */
 static uint8_t  s_tags;                  /* SHOW TAGS on (bit 7 of gStock.ext[EXT_VOLUME]): NAME ONLY keeps the tag row */
+/* SHOW A AS / SHOW B AS, indexing L_DISP. Here, not beside the list, because side_view below needs them first.
+ * tests/display_host.py takes these three lines by name; the count is checked against the list where it is. */
+#define DISP_N          5u               /* how many L_DISP has */
+#define DISP_NAME_FREQ  3u               /* Open's: the name large, the frequency on its own row */
+#define DISP_NAME_ONLY  4u               /* ours: the name large and nothing else (SHOW TAGS keeps the tag row) */
 static const char *s_note;              /* a message on the bottom line for a few seconds (saving, loading) */
 static uint16_t s_note_color;
 static uint32_t s_note_ms;
@@ -292,7 +297,7 @@ static const char *s_mode_why;           /* why the side's mode doesn't run, sai
 /* NAME + FREQ belongs to Open's MODE_REC, never stock's display enum. */
 static void display_set(unsigned side, uint8_t mode)
 {
-	s_display[side] = mode < 5u ? mode : 0u;   /* 5 = DISP_N, a literal so the host tests can take this alone */
+	s_display[side] = mode < DISP_N ? mode : 0u;
 	gStock.raw[side ? SET_DISP_B : SET_DISP_A] = mode < 3u ? mode : 0u;   /* stock and CHIRP see NAME for 3 and 4 */
 }
 
@@ -1071,11 +1076,6 @@ static const char *const MENU_NAMES[M_SET0] = {
  * place in gStock.ext (save_now, start_from_stock). The menu and the web page's Tools tab (app/remset.h) then have it. */
 enum { SET_CHOICES, SET_KEYS, SET_NUMBER, SET_NUMBER_OFF, SET_SIGNED /* the value less .add, shown with its sign */ };
 
-/* SHOW A AS / SHOW B AS, indexing L_DISP below. Kept here, not next to the list, because tests/display_host.py
- * takes this block whole and the list only a line at a time. */
-#define DISP_N          ((uint8_t)(sizeof L_DISP / sizeof L_DISP[0]))
-#define DISP_NAME_FREQ  3u               /* Open's: the name large, the frequency on its own row */
-#define DISP_NAME_ONLY  4u               /* ours: the name large and nothing else (SHOW TAGS keeps the tag row) */
 typedef struct {
 	const char *name;
 	uint8_t    *var;
@@ -1101,7 +1101,7 @@ static const char *const L_PTTID[] = { "OFF", "BOT", "EOT", "BOTH" };
  * apps flash (display_load) and NAME ONLY in EXT_VOLUME's bits 4 and 5 (start_from_stock, save_now).
  * The three names for it are with the SET_CHOICES enum above, inside what tests/display_host.py takes. */
 static const char *const L_DISP[] = { "NAME", "CH #", "FREQ", "NAME + FREQ", "NAME ONLY" };
-_Static_assert(DISP_N == 5u, "display_set's clamp is a literal");
+_Static_assert(sizeof L_DISP / sizeof L_DISP[0] == DISP_N, "DISP_N must count L_DISP");
 static const char *const L_SIDETONE[] = { "OFF", "KEYS", "ID", "BOTH" };
 static const char *const L_MENU_EXIT[] = { "5S", "10S", "15S", "20S", "25S", "30S", "35S", "40S", "45S", "50S",
                                            "60S" };
@@ -1229,6 +1229,7 @@ static bool simple_on(void) { return s_simple && !s_menu_hidden; }
  * section to the next, so a number typed on any page goes straight to its item. CHANNEL holds what a channel keeps
  * (SAVE CH writes it), and squelch. The hidden items (REGION, TX LOCK, PC INSTALL) are the last of SYSTEM. */
 #define SI(n) (M_SET0 + (n))             /* SET_ITEMS row n */
+#define M_SIMPLE   SI(37)                /* SIMPLE MENU, the last of SYSTEM's hidden items */
 #define BT_ROW (MON_ENABLE && BT_LE_ENABLE)  /* BLUETOOTH ON/OFF, before the Bluetooth apps */
 static const uint8_t SEC_CH[] = { M_FREQ, M_CHNAME, M_RXTONE, M_TXTONE, M_SHIFT, M_OFFSET, M_POWER, M_BW, M_MOD,
                                   M_STEP, M_SQL, M_SCANADD, M_CHSAVE, M_CHDEL };
@@ -1241,7 +1242,6 @@ static const uint8_t SEC_SYS[] = { M_VOL, SI(31), SI(1), SI(0), SI(35), SI(15), 
 #endif
                                    M_REGION, M_TXLOCK, M_PCINST, M_BATRST, M_SIMPLE };
 #define HIDDEN_N 5                       /* the hidden items at the end of SEC_SYS */
-#define M_SIMPLE   SI(37)                /* SIMPLE MENU, the last of them */
 static bool hidden_item(int id) { return id == M_REGION || id == M_TXLOCK || id == M_PCINST || id == M_BATRST
                                       || id == M_SIMPLE; }
 static const uint8_t SEC_KEYS[] = { M_EQ_PRESS, M_EQ_DBL, M_EQ_HOLD, SI(24), SI(25), SI(26), SI(27) };

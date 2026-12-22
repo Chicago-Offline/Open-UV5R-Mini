@@ -29,6 +29,8 @@ assert 's_skip.map[n >> 3]' in function('scan_next')
 start = app.index('enum { KA_NONE')
 end = app.index('static const char *const L_BATT', start)
 key_defs = app[start:end]
+# display_set clamps with DISP_N, which is defined with the fork's s_simple rather than in this block
+key_defs += ''.join(line + '\n' for line in app.splitlines() if re.match(r'^#define DISP_', line))
 parts = [key_defs] + [function(n) for n in ('display_set', 'display_load', 'mode_save', 'keys_load', 'mode_load', 'skip_clear', 'skipped', 'skip_this', 'temp_skip', 'key_action', 'key_do', 'eq_acts', 'eq_tick')]
 (OUT / 'app_scanskip.inc').write_text('\n'.join(parts))
 exe = OUT / ('scanskip_app.exe' if os.name == 'nt' else 'scanskip_app')
